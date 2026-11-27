@@ -61,7 +61,7 @@ const AppLayout: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/Znyzhko.com">
       <LocationProvider>
         <ShoppingListProvider>
           <ScrollToTop />
