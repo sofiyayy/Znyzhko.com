@@ -93,9 +93,11 @@ const AppLayout: React.FC = () => {
   );
 };
 
+const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 export const App: React.FC = () => {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <BrowserRouter basename={routerBasename}>
       <AuthProvider>
         <LocationProvider>
           <ShoppingListProvider>

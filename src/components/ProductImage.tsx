@@ -16,11 +16,16 @@ export const ProductImage: React.FC<ProductImageProps> = ({
 }) => {
   const [hasError, setHasError] = useState(false);
 
+  const resolvedSrc =
+    src && src.startsWith('/products/')
+      ? `${import.meta.env.BASE_URL}${src.slice(1)}`
+      : src;
+
   useEffect(() => {
     setHasError(false);
-  }, [src]);
+  }, [resolvedSrc]);
 
-  if (!src || hasError) {
+  if (!resolvedSrc || hasError) {
     return (
       <div
         className="w-full h-full flex flex-col items-center justify-center gap-1 text-center select-none bg-brand-surface/70 rounded-xl"
@@ -36,7 +41,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       className={className}
       loading="lazy"
