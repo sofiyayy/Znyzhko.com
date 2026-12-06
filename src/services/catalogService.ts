@@ -1,49 +1,64 @@
-import { DEMO_PRODUCTS } from '../data/products';
 import { DEMO_STORE_BRANCHES, getStoreChain } from '../data/stores';
 import {
   CategoryId,
   DealFilters,
   DealWithDistance,
+  ProductApiRow,
   ProductDeal,
   StoreBranch,
   UserCoordinates,
 } from '../types';
 import { calculateDistanceKm } from '../utils/geo';
+import { apiRequest } from './api';
 
-export interface CatalogDataSnapshot {
-  source: 'demo' | 'api';
-  products: ProductDeal[];
-  branches: StoreBranch[];
-  lastUpdatedLabel: string;
+export function mapApiProductToDeal(row: ProductApiRow): ProductDeal {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? '',
+    brand: row.brand || undefined,
+    categoryId: row.category,
+    storeId: row.store_id,
+    branchId: row.branch_id,
+    oldPrice: Number(row.old_price),
+    newPrice: Number(row.price),
+    discountPercent: Number(row.discount_percent),
+    stock: Number(row.stock),
+    unit: row.unit || 'шт',
+    validUntil: row.valid_until || '2026-12-31',
+    imageUrl: row.image_url || '',
+  };
 }
 
-/**
- * Сервіс каталогу, спроєктований із можливістю підключення зовнішнього API.
- * Поки VITE_API_BASE_URL не налаштований, використовує локальні демонстраційні дані.
- */
-export async function fetchCatalogSnapshot(): Promise<CatalogDataSnapshot> {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
-
-  if (apiBaseUrl && import.meta.env.VITE_DATA_SOURCE === 'api') {
-    const response = await fetch(`${apiBaseUrl.replace(/\/$/, '')}/catalog`);
-    if (!response.ok) {
-      throw new Error('Не вдалося отримати дані з API каталогу');
-    }
-    return (await response.json()) as CatalogDataSnapshot;
+export async function fetchProducts(params?: {
+  q?: string;
+  category?: CategoryId | 'all';
+  store?: string;
+  minDiscount?: number;
+  maxPrice?: number | null;
+}): Promise<ProductDeal[]> {
+  const search = new URLSearchParams();
+  if (params?.q) search.set('q', params.q);
+  if (params?.category && params.category !== 'all') search.set('category', params.category);
+  if (params?.store && params.store !== 'all') search.set('store', params.store);
+  if (params?.minDiscount) search.set('minDiscount', String(params.minDiscount));
+  if (params?.maxPrice !== null && params?.maxPrice !== undefined) {
+    search.set('maxPrice', String(params.maxPrice));
   }
+  const qs = search.toString();
+  const data = await apiRequest<{ products: ProductApiRow[] }>(`/products${qs ? `?${qs}` : ''}`);
+  return data.products.map(mapApiProductToDeal);
+}
 
-  return {
-    source: 'demo',
-    products: DEMO_PRODUCTS,
-    branches: DEMO_STORE_BRANCHES,
-    lastUpdatedLabel: 'Демонстраційний набір (тестові дані)',
-  };
+export async function fetchProductById(id: number): Promise<ProductDeal> {
+  const data = await apiRequest<{ product: ProductApiRow }>(`/products/${id}`);
+  return mapApiProductToDeal(data.product);
 }
 
 export function enrichDealsWithDistance(
   products: ProductDeal[],
-  branches: StoreBranch[],
-  userCoords: UserCoordinates | null
+  branches: StoreBranch[] = DEMO_STORE_BRANCHES,
+  userCoords: UserCoordinates | null = null
 ): DealWithDistance[] {
   const branchMap = new Map(branches.map((b) => [b.id, b]));
 
@@ -59,8 +74,8 @@ export function enrichDealsWithDistance(
     return {
       ...product,
       storeName: chain.name,
-      branchName: branch ? branch.name : `${chain.name} (тестова точка)`,
-      branchAddress: branch ? branch.testAddress : 'Тестова локація',
+      branchName: branch ? branch.name : `${chain.name} (філія)`,
+      branchAddress: branch ? branch.testAddress : 'Локація мережі',
       distanceKm,
     };
   });
@@ -82,7 +97,7 @@ export function filterAndSortDeals(
     }
 
     if (normalizedQuery) {
-      const searchable = `${deal.title} ${deal.brand ?? ''} ${deal.storeName}`.toLowerCase();
+      const searchable = `${deal.title} ${deal.brand ?? ''} ${deal.storeName} ${deal.description}`.toLowerCase();
       if (!searchable.includes(normalizedQuery)) {
         return false;
       }
@@ -140,7 +155,6 @@ export function getMatchingBranchesForCategory(
     products.filter((p) => p.categoryId === categoryId).map((p) => p.storeId)
   );
 
-  // Залишаємо тестові точки, які мають товари обраної категорії (або належать мережі з такими товарами)
   return branches.filter(
     (branch) =>
       branchIdsWithCategory.has(branch.id) || storeIdsWithCategory.has(branch.storeId)

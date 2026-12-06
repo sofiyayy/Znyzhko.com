@@ -1,9 +1,12 @@
 import React from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Check, Heart, Plus } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useShoppingList } from '../context/ShoppingListContext';
 import { DealWithDistance } from '../types';
 import { formatDateUk, formatPrice } from '../utils/format';
 import { formatDistance } from '../utils/geo';
-import { useShoppingList } from '../context/ShoppingListContext';
+import { ProductImage } from './ProductImage';
 
 interface ProductCardProps {
   deal: DealWithDistance;
@@ -11,26 +14,54 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ deal }) => {
   const { addItem, removeItem, isInList } = useShoppingList();
+  const { user, isFavorite, toggleFavorite } = useAuth();
+  const navigate = useNavigate();
+
   const inList = isInList(deal.id);
+  const favorited = isFavorite(deal.id);
+  const outOfStock = deal.stock <= 0;
+
+  const handleToggleFavorite = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    await toggleFavorite(deal.id);
+  };
 
   return (
     <article className="bg-white rounded-2xl border border-[#E2E8DF] hover:border-brand-dark/30 hover:shadow-card transition-all flex flex-col overflow-hidden h-full">
-      <div className="relative bg-brand-surface aspect-[4/3] p-5 flex items-center justify-center">
-        <img
+      <Link
+        to={`/product/${deal.id}`}
+        className="relative bg-brand-surface aspect-[4/3] p-5 flex items-center justify-center group"
+      >
+        <ProductImage
           src={deal.imageUrl}
           alt={deal.title}
-          className="w-full h-full object-contain"
-          loading="lazy"
+          className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform"
         />
 
-        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-brand-lime text-brand-dark text-xs font-extrabold">
-          -{deal.discountPercent}%
-        </span>
+        {deal.discountPercent > 0 && (
+          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-brand-lime text-brand-dark text-xs font-extrabold">
+            -{deal.discountPercent}%
+          </span>
+        )}
 
-        <span className="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-white/90 text-[#4E6358] text-[11px] font-medium">
-          Тест
-        </span>
-      </div>
+        <button
+          type="button"
+          onClick={handleToggleFavorite}
+          aria-label={favorited ? 'Прибрати з обраного' : 'Додати в обране'}
+          className={`absolute top-3 right-3 p-1.5 rounded-lg border transition-colors ${
+            favorited
+              ? 'bg-brand-dark text-brand-lime border-brand-dark'
+              : 'bg-white/90 text-[#4E6358] border-[#E2E8DF] hover:text-brand-dark'
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${favorited ? 'fill-current' : ''}`} />
+        </button>
+      </Link>
 
       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
         <div className="space-y-1.5">
@@ -43,21 +74,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({ deal }) => {
             </span>
           </div>
 
-          <h3 className="text-[15px] font-bold text-brand-dark leading-snug line-clamp-2 min-h-[2.625rem]">
-            {deal.title}
-          </h3>
+          <Link to={`/product/${deal.id}`} className="block">
+            <h3 className="text-[15px] font-bold text-brand-dark leading-snug line-clamp-2 min-h-[2.625rem] hover:underline">
+              {deal.title}
+            </h3>
+          </Link>
 
           <p className="text-xs text-[#4E6358] truncate">
             {deal.brand ? `${deal.brand} · ${deal.unit}` : deal.unit}
-            {deal.distanceKm !== null ? ` · до ${formatDateUk(deal.validUntil)}` : ''}
+            {outOfStock ? ' · Немає в наявності' : ` · В наявності: ${deal.stock}`}
           </p>
         </div>
 
         <div className="pt-3 border-t border-[#E2E8DF] flex items-end justify-between gap-3">
           <div>
-            <span className="block text-xs text-[#4E6358]/80 line-through">
-              {formatPrice(deal.oldPrice)}
-            </span>
+            {deal.oldPrice > deal.newPrice && (
+              <span className="block text-xs text-[#4E6358]/80 line-through">
+                {formatPrice(deal.oldPrice)}
+              </span>
+            )}
             <span className="text-base sm:text-lg font-extrabold text-brand-dark leading-none whitespace-nowrap">
               {formatPrice(deal.newPrice)}
             </span>
@@ -65,8 +100,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ deal }) => {
 
           <button
             type="button"
+            disabled={outOfStock && !inList}
             onClick={() => (inList ? removeItem(deal.id) : addItem(deal))}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors shrink-0 disabled:opacity-50 ${
               inList
                 ? 'bg-brand-mint text-brand-dark'
                 : 'bg-brand-dark hover:bg-[#09593E] text-white'
@@ -74,11 +110,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ deal }) => {
           >
             {inList ? (
               <>
-                <Check className="w-3.5 h-3.5" />У списку
+                <Check className="w-3.5 h-3.5" />У кошику
               </>
             ) : (
               <>
-                <Plus className="w-3.5 h-3.5 text-brand-lime" />У список
+                <Plus className="w-3.5 h-3.5 text-brand-lime" />У кошик
               </>
             )}
           </button>

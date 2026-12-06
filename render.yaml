@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: znyzhko-shop
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_PATH
+        value: ./server/znyzhko.db
+      - key: VITE_API_BASE_URL
+        value: /api

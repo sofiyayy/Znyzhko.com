@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, Info, Megaphone, Users } from 'lucide-react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 interface PartnerFormState {
   companyName: string;
@@ -89,7 +90,8 @@ export const PartnershipPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-14">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12">
+      <Breadcrumbs items={[{ label: 'Співпраця' }]} />
       <section className="max-w-2xl space-y-3">
         <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight">
           Співпраця для магазинів і партнерів

@@ -12,6 +12,20 @@ export type CategoryId =
   | 'fish'
   | 'other';
 
+export type UserRole = 'admin' | 'shop_admin' | 'customer';
+
+export type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  phone: string;
+  address: string;
+  created_at: string;
+}
+
 export interface Category {
   id: CategoryId;
   name: string;
@@ -43,9 +57,28 @@ export interface StoreBranch {
   isDemoLocation: true;
 }
 
-export interface ProductDeal {
-  id: string;
+export interface ProductApiRow {
+  id: number;
   title: string;
+  description: string;
+  price: number;
+  old_price: number;
+  discount_percent: number;
+  category: CategoryId;
+  stock: number;
+  image_url: string;
+  brand: string;
+  unit: string;
+  store_id: StoreId;
+  branch_id: string;
+  valid_until: string;
+  created_at?: string;
+}
+
+export interface ProductDeal {
+  id: number;
+  title: string;
+  description: string;
   brand?: string;
   categoryId: CategoryId;
   storeId: StoreId;
@@ -53,10 +86,10 @@ export interface ProductDeal {
   oldPrice: number;
   newPrice: number;
   discountPercent: number;
+  stock: number;
   unit: string;
   validUntil: string;
   imageUrl: string;
-  isDemo: true;
 }
 
 export interface DealWithDistance extends ProductDeal {
@@ -64,6 +97,39 @@ export interface DealWithDistance extends ProductDeal {
   branchName: string;
   branchAddress: string;
   distanceKm: number | null;
+}
+
+export interface OrderItem {
+  productId: number;
+  title: string;
+  price: number;
+  oldPrice: number;
+  quantity: number;
+  image_url: string;
+  storeId?: string;
+}
+
+export interface Order {
+  id: number;
+  user_id: number;
+  items: OrderItem[];
+  total_price: number;
+  status: OrderStatus;
+  shipping_address: string;
+  created_at: string;
+  customer_name?: string;
+  customer_email?: string;
+  customer_phone?: string;
+}
+
+export interface AdminStats {
+  usersTotal: number;
+  productsTotal: number;
+  ordersTotal: number;
+  totalRevenue: number;
+  lowStockCount: number;
+  rolesBreakdown: Array<{ role: UserRole; count: number }>;
+  ordersByStatus: Array<{ status: OrderStatus; count: number }>;
 }
 
 export interface CityAreaPreset {

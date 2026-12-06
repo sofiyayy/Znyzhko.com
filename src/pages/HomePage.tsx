@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, MapPin, Search } from 'lucide-react';
+import { ArrowRight, Loader2, MapPin, Search } from 'lucide-react';
 import { CategoryPills } from '../components/CategoryPills';
 import { HowItWorks } from '../components/HowItWorks';
 import { InteractiveMap } from '../components/InteractiveMap';
@@ -9,25 +9,49 @@ import { ProductCard } from '../components/ProductCard';
 import { StoreCard } from '../components/StoreCard';
 import { useLocationContext } from '../context/LocationContext';
 import { getCategoryName } from '../data/categories';
-import { DEMO_PRODUCTS } from '../data/products';
 import { DEMO_STORE_BRANCHES, STORE_CHAINS } from '../data/stores';
 import {
   enrichDealsWithDistance,
+  fetchProducts,
   filterAndSortDeals,
   getMatchingBranchesForCategory,
 } from '../services/catalogService';
-import { CategoryId, StoreId } from '../types';
+import { CategoryId, ProductDeal, StoreId } from '../types';
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { userCoords, openLocationModal } = useLocationContext();
 
+  const [products, setProducts] = useState<ProductDeal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | 'all'>('all');
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    fetchProducts()
+      .then((rows) => {
+        if (active) setProducts(rows);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Не вдалося завантажити товари');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const enrichedDeals = useMemo(
-    () => enrichDealsWithDistance(DEMO_PRODUCTS, DEMO_STORE_BRANCHES, userCoords),
-    [userCoords]
+    () => enrichDealsWithDistance(products, DEMO_STORE_BRANCHES, userCoords),
+    [products, userCoords]
   );
 
   const visibleDeals = useMemo(() => {
@@ -47,10 +71,10 @@ export const HomePage: React.FC = () => {
     () =>
       getMatchingBranchesForCategory(
         DEMO_STORE_BRANCHES,
-        DEMO_PRODUCTS,
+        products,
         selectedCategory
       ),
-    [selectedCategory]
+    [products, selectedCategory]
   );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -84,7 +108,7 @@ export const HomePage: React.FC = () => {
               Знаходь вигідні пропозиції поруч
             </h1>
             <p className="text-base sm:text-lg text-[#3B5246] leading-relaxed">
-              Порівнюйте знижки на щоденні продукти у найближчих магазинах, плануйте покупки та
+              Порівнюйте знижки на щоденні продукти у найближчих магазинах, замовляйте онлайн та
               економте без зайвих пошуків.
             </p>
             <div className="pt-2">
@@ -116,7 +140,7 @@ export const HomePage: React.FC = () => {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Пошук товарів: молоко, гречка, кава, яблука..."
+                placeholder="Пошук товарів: молоко, кава, яблука, шоколад..."
                 className="w-full pl-11 pr-4 py-3 rounded-xl bg-brand-surface border border-[#E2E8DF] text-sm text-brand-dark placeholder:text-[#4E6358]/70 focus:outline-none focus:bg-white focus:border-brand-dark transition-colors"
                 aria-label="Пошук товарів"
               />
@@ -184,7 +208,7 @@ export const HomePage: React.FC = () => {
                 {selectedCategory !== 'all' ? ` · ${getCategoryName(selectedCategory)}` : ''}
               </h2>
               <p className="text-sm text-[#4E6358] mt-1.5">
-                Демонстраційний набір пропозицій для ознайомлення з сервісом.
+                Актуальні пропозиції з бази даних магазину.
               </p>
             </div>
 
@@ -197,7 +221,16 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          {visibleDeals.length === 0 ? (
+          {loading ? (
+            <div className="bg-white rounded-2xl border border-[#E2E8DF] p-10 flex items-center justify-center gap-3 text-sm text-[#4E6358]">
+              <Loader2 className="w-5 h-5 animate-spin text-brand-dark" />
+              Завантаження пропозицій...
+            </div>
+          ) : error ? (
+            <div className="bg-white rounded-2xl border border-red-200 p-8 text-center text-sm text-[#991B1B]">
+              {error}
+            </div>
+          ) : visibleDeals.length === 0 ? (
             <div className="bg-white rounded-2xl border border-[#E2E8DF] p-10 text-center space-y-3">
               <p className="text-base font-bold text-brand-dark">Пропозицій не знайдено</p>
               <p className="text-sm text-[#4E6358]">
@@ -251,7 +284,7 @@ export const HomePage: React.FC = () => {
               <StoreCard
                 key={chain.id}
                 chain={chain}
-                dealsCount={DEMO_PRODUCTS.filter((p) => p.storeId === chain.id).length}
+                dealsCount={products.filter((p) => p.storeId === chain.id).length}
                 compact
               />
             ))}
@@ -277,7 +310,7 @@ export const HomePage: React.FC = () => {
 
           <InteractiveMap
             branches={mapBranches}
-            products={DEMO_PRODUCTS}
+            products={products}
             selectedCategory={selectedCategory}
             onSelectStoreFilter={handleStoreFromMap}
           />

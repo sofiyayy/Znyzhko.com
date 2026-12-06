@@ -4,15 +4,23 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LocationSelectorModal } from './components/LocationSelectorModal';
 import { PrimaryNav } from './components/PrimaryNav';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import { ShoppingListDrawer } from './components/ShoppingListDrawer';
+import { AuthProvider } from './context/AuthContext';
 import { LocationProvider } from './context/LocationContext';
 import { ShoppingListProvider } from './context/ShoppingListContext';
 import { AboutPage } from './pages/AboutPage';
+import { AdminPage } from './pages/AdminPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { DiscountsPage } from './pages/DiscountsPage';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PartnershipPage } from './pages/PartnershipPage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { RegisterPage } from './pages/RegisterPage';
+import { ShopAdminPage } from './pages/ShopAdminPage';
 import { StoresPage } from './pages/StoresPage';
 
 const ScrollToTop: React.FC = () => {
@@ -39,16 +47,42 @@ const AppLayout: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <Header />
-      {/* На головній сторінці навігація розташована безпосередньо під головним блоком */}
       {!isHomePage && <PrimaryNav />}
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/discounts" element={<DiscountsPage />} />
+          <Route path="/product/:id" element={<ProductDetailPage />} />
           <Route path="/stores" element={<StoresPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/partnership" element={<PartnershipPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute allowedRoles={['customer', 'shop_admin', 'admin']}>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/shop-admin"
+            element={
+              <ProtectedRoute allowedRoles={['shop_admin', 'admin']}>
+                <ShopAdminPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
@@ -61,13 +95,15 @@ const AppLayout: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter basename="/Znyzhko.com">
-      <LocationProvider>
-        <ShoppingListProvider>
-          <ScrollToTop />
-          <AppLayout />
-        </ShoppingListProvider>
-      </LocationProvider>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <AuthProvider>
+        <LocationProvider>
+          <ShoppingListProvider>
+            <ScrollToTop />
+            <AppLayout />
+          </ShoppingListProvider>
+        </LocationProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 };

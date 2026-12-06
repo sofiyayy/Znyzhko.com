@@ -1,18 +1,33 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { Globe, Loader2, MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
 import { useLocationContext } from '../context/LocationContext';
-import { CATEGORIES } from '../data/categories';
-import { DEMO_PRODUCTS } from '../data/products';
+import { CATEGORIES, getCategoryName } from '../data/categories';
 import { DEMO_STORE_BRANCHES, STORE_CHAINS } from '../data/stores';
-import { enrichDealsWithDistance, filterAndSortDeals } from '../services/catalogService';
-import { CategoryId, SortOption, StoreId } from '../types';
+import {
+  enrichDealsWithDistance,
+  fetchProducts,
+  filterAndSortDeals,
+} from '../services/catalogService';
+import {
+  ExternalDealsResult,
+  fetchExternalPartnerDeals,
+} from '../services/externalDealsService';
+import { CategoryId, ProductDeal, SortOption, StoreId } from '../types';
 import { pluralizeOffers } from '../utils/format';
 
 export const DiscountsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { userCoords, openLocationModal } = useLocationContext();
+
+  const [products, setProducts] = useState<ProductDeal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [externalState, setExternalState] = useState<ExternalDealsResult | null>(null);
+  const [externalLoading, setExternalLoading] = useState(false);
 
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [categoryId, setCategoryId] = useState<CategoryId | 'all'>(
@@ -33,9 +48,37 @@ export const DiscountsPage: React.FC = () => {
     setStoreId((searchParams.get('store') as StoreId | null) ?? 'all');
   }, [searchParams]);
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    fetchProducts()
+      .then((rows) => {
+        if (active) setProducts(rows);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Не вдалося завантажити каталог');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLoadExternal = async () => {
+    setExternalLoading(true);
+    const result = await fetchExternalPartnerDeals(query);
+    setExternalState(result);
+    setExternalLoading(false);
+  };
+
   const enrichedDeals = useMemo(
-    () => enrichDealsWithDistance(DEMO_PRODUCTS, DEMO_STORE_BRANCHES, userCoords),
-    [userCoords]
+    () => enrichDealsWithDistance(products, DEMO_STORE_BRANCHES, userCoords),
+    [products, userCoords]
   );
 
   const filteredDeals = useMemo(
@@ -63,8 +106,18 @@ export const DiscountsPage: React.FC = () => {
     setSearchParams({});
   };
 
+  const breadcrumbItems =
+    categoryId !== 'all'
+      ? [
+          { label: 'Каталог', to: '/discounts' },
+          { label: getCategoryName(categoryId) },
+        ]
+      : [{ label: 'Каталог' }];
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+      <Breadcrumbs items={breadcrumbItems} />
+
       {/* Заголовок і пошук */}
       <div className="space-y-6 pb-8 border-b border-[#E2E8DF]">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -73,20 +126,57 @@ export const DiscountsPage: React.FC = () => {
               Каталог знижок
             </h1>
             <p className="text-sm text-[#4E6358] mt-1.5">
-              Знайдено: <strong className="text-brand-dark">{pluralizeOffers(filteredDeals.length)}</strong>{' '}
-              (демонстраційні тестові дані)
+              Знайдено: <strong className="text-brand-dark">{pluralizeOffers(filteredDeals.length)}</strong>
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openLocationModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-mint hover:bg-[#DFECCF] text-brand-dark text-sm font-semibold transition-colors self-start md:self-auto"
-          >
-            <MapPin className="w-4 h-4 shrink-0" />
-            <span>{userCoords ? userCoords.label : 'Вказати локацію'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleLoadExternal}
+              disabled={externalLoading}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E2E8DF] bg-white hover:bg-brand-surface text-brand-dark text-sm font-semibold transition-colors disabled:opacity-60"
+            >
+              {externalLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Globe className="w-4 h-4" />
+              )}
+              <span>Партнерське API</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openLocationModal}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-mint hover:bg-[#DFECCF] text-brand-dark text-sm font-semibold transition-colors"
+            >
+              <MapPin className="w-4 h-4 shrink-0" />
+              <span>{userCoords ? userCoords.label : 'Вказати локацію'}</span>
+            </button>
+          </div>
         </div>
+
+        {externalState && (
+          <div className="rounded-2xl border border-[#E2E8DF] bg-brand-surface p-4 text-xs sm:text-sm space-y-2">
+            {externalState.error ? (
+              <div className="text-[#991B1B] font-medium">{externalState.error}</div>
+            ) : externalState.offers.length === 0 ? (
+              <div className="text-[#4E6358]">Зовнішній API не повернув пропозицій за запитом.</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {externalState.offers.map((offer) => (
+                  <div key={offer.id} className="bg-white rounded-xl border border-[#E2E8DF] p-3">
+                    <div className="text-xs text-[#4E6358]">{offer.store}</div>
+                    <div className="font-bold text-brand-dark">{offer.title}</div>
+                    <div className="text-sm font-extrabold text-brand-dark mt-1">
+                      {offer.price} {offer.currency}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
@@ -96,7 +186,7 @@ export const DiscountsPage: React.FC = () => {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Пошук за назвою або брендом..."
+              placeholder="Пошук за назвою, описом або брендом..."
               className="w-full pl-11 pr-4 py-3 rounded-xl bg-brand-surface border border-[#E2E8DF] text-sm text-brand-dark placeholder:text-[#4E6358]/70 focus:outline-none focus:bg-white focus:border-brand-dark transition-colors"
             />
           </div>
@@ -114,7 +204,6 @@ export const DiscountsPage: React.FC = () => {
 
       {/* Двоколонковий каталог: ліворуч фільтри, праворуч сітка товарів */}
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8 items-start">
-        {/* Панель фільтрів */}
         <aside
           className={`${
             mobileFiltersOpen ? 'block' : 'hidden'
@@ -132,7 +221,6 @@ export const DiscountsPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Категорія */}
           <div className="space-y-2">
             <label htmlFor="filter-category" className="block text-xs font-semibold text-[#4E6358]">
               Категорія
@@ -152,7 +240,6 @@ export const DiscountsPage: React.FC = () => {
             </select>
           </div>
 
-          {/* Магазин */}
           <div className="space-y-2">
             <label htmlFor="filter-store" className="block text-xs font-semibold text-[#4E6358]">
               Магазин
@@ -172,7 +259,6 @@ export const DiscountsPage: React.FC = () => {
             </select>
           </div>
 
-          {/* Відстань */}
           <div className="space-y-2">
             <label htmlFor="filter-distance" className="block text-xs font-semibold text-[#4E6358]">
               Відстань до магазину
@@ -205,7 +291,6 @@ export const DiscountsPage: React.FC = () => {
             )}
           </div>
 
-          {/* Розмір знижки */}
           <div className="space-y-2">
             <label htmlFor="filter-discount" className="block text-xs font-semibold text-[#4E6358]">
               Розмір знижки
@@ -224,7 +309,6 @@ export const DiscountsPage: React.FC = () => {
             </select>
           </div>
 
-          {/* Максимальна ціна */}
           <div className="space-y-2">
             <label htmlFor="filter-price" className="block text-xs font-semibold text-[#4E6358]">
               Ціна до
@@ -246,7 +330,6 @@ export const DiscountsPage: React.FC = () => {
           </div>
         </aside>
 
-        {/* Сітка товарів та сортування */}
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#4E6358]">
@@ -280,12 +363,21 @@ export const DiscountsPage: React.FC = () => {
             </div>
           </div>
 
-          {filteredDeals.length === 0 ? (
+          {loading ? (
+            <div className="bg-brand-surface rounded-2xl border border-[#E2E8DF] p-12 flex items-center justify-center gap-3 text-sm text-[#4E6358]">
+              <Loader2 className="w-5 h-5 animate-spin text-brand-dark" />
+              Завантаження каталогу...
+            </div>
+          ) : error ? (
+            <div className="bg-red-50 rounded-2xl border border-red-200 p-8 text-center text-sm text-[#991B1B]">
+              {error}
+            </div>
+          ) : filteredDeals.length === 0 ? (
             <div className="bg-brand-surface rounded-2xl border border-[#E2E8DF] p-12 text-center space-y-3">
               <h2 className="text-lg font-bold text-brand-dark">Нічого не знайдено</h2>
               <p className="text-sm text-[#4E6358] max-w-md mx-auto">
-                Жодна тестова пропозиція не відповідає обраним параметрам. Спробуйте змінити або
-                скинути фільтри.
+                Жодна пропозиція не відповідає обраним параметрам. Спробуйте змінити або скинути
+                фільтри.
               </p>
               <button
                 type="button"

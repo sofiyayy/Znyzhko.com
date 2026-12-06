@@ -1,14 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { InteractiveMap } from '../components/InteractiveMap';
 import { StoreCard } from '../components/StoreCard';
-import { DEMO_PRODUCTS } from '../data/products';
 import { DEMO_STORE_BRANCHES, STORE_CHAINS } from '../data/stores';
-import { StoreId } from '../types';
+import { fetchProducts } from '../services/catalogService';
+import { ProductDeal, StoreId } from '../types';
 
 export const StoresPage: React.FC = () => {
   const navigate = useNavigate();
   const [selectedStore, setSelectedStore] = useState<StoreId | 'all'>('all');
+  const [products, setProducts] = useState<ProductDeal[]>([]);
+
+  useEffect(() => {
+    fetchProducts()
+      .then(setProducts)
+      .catch(() => setProducts([]));
+  }, []);
 
   const visibleBranches =
     selectedStore === 'all'
@@ -16,7 +24,9 @@ export const StoresPage: React.FC = () => {
       : DEMO_STORE_BRANCHES.filter((branch) => branch.storeId === selectedStore);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-16">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12">
+      <Breadcrumbs items={[{ label: 'Магазини' }]} />
+
       <section className="space-y-8">
         <div className="max-w-2xl space-y-2">
           <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight">
@@ -33,7 +43,7 @@ export const StoresPage: React.FC = () => {
             <StoreCard
               key={chain.id}
               chain={chain}
-              dealsCount={DEMO_PRODUCTS.filter((p) => p.storeId === chain.id).length}
+              dealsCount={products.filter((p) => p.storeId === chain.id).length}
               branchesCount={DEMO_STORE_BRANCHES.filter((b) => b.storeId === chain.id).length}
             />
           ))}
@@ -82,7 +92,7 @@ export const StoresPage: React.FC = () => {
 
         <InteractiveMap
           branches={visibleBranches}
-          products={DEMO_PRODUCTS}
+          products={products}
           selectedCategory="all"
           onSelectStoreFilter={(storeId) => navigate(`/discounts?store=${storeId}`)}
           heightClass="h-[480px] sm:h-[540px]"

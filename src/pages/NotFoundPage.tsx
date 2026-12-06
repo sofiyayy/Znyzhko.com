@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 
 export const NotFoundPage: React.FC = () => {
   return (
-    <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
+    <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-5">
+      <Breadcrumbs items={[{ label: 'Сторінку не знайдено' }]} className="justify-center" />
       <div className="inline-flex px-4 py-1.5 rounded-full bg-brand-mint text-brand-dark text-xs font-bold">
         Помилка 404
       </div>

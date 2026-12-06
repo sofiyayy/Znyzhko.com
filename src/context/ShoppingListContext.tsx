@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { DealWithDistance } from '../types';
 
 export interface ShoppingListItem {
@@ -11,39 +11,63 @@ interface ShoppingListContextValue {
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
-  addItem: (deal: DealWithDistance) => void;
-  removeItem: (dealId: string) => void;
-  updateQuantity: (dealId: string, delta: number) => void;
+  addItem: (deal: DealWithDistance, quantity?: number) => void;
+  removeItem: (dealId: number) => void;
+  updateQuantity: (dealId: number, delta: number) => void;
   clearList: () => void;
-  isInList: (dealId: string) => boolean;
+  isInList: (dealId: number) => boolean;
   totalItemsCount: number;
   totalNewPrice: number;
   totalSavings: number;
 }
 
+const CART_STORAGE_KEY = 'znyzhko_cart_v1';
+
 const ShoppingListContext = createContext<ShoppingListContextValue | undefined>(undefined);
 
+function readInitialCart(): ShoppingListItem[] {
+  try {
+    const raw = localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as ShoppingListItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export const ShoppingListProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<ShoppingListItem[]>([]);
+  const [items, setItems] = useState<ShoppingListItem[]>(readInitialCart);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const addItem = useCallback((deal: DealWithDistance) => {
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [items]);
+
+  const addItem = useCallback((deal: DealWithDistance, quantity = 1) => {
+    const safeQty = Math.max(1, quantity);
     setItems((prev) => {
       const existing = prev.find((item) => item.deal.id === deal.id);
       if (existing) {
         return prev.map((item) =>
-          item.deal.id === deal.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.deal.id === deal.id
+            ? { ...item, deal, quantity: item.quantity + safeQty }
+            : item
         );
       }
-      return [...prev, { deal, quantity: 1 }];
+      return [...prev, { deal, quantity: safeQty }];
     });
   }, []);
 
-  const removeItem = useCallback((dealId: string) => {
+  const removeItem = useCallback((dealId: number) => {
     setItems((prev) => prev.filter((item) => item.deal.id !== dealId));
   }, []);
 
-  const updateQuantity = useCallback((dealId: string, delta: number) => {
+  const updateQuantity = useCallback((dealId: number, delta: number) => {
     setItems((prev) =>
       prev
         .map((item) =>
@@ -58,7 +82,7 @@ export const ShoppingListProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, []);
 
   const isInList = useCallback(
-    (dealId: string) => items.some((item) => item.deal.id === dealId),
+    (dealId: number) => items.some((item) => item.deal.id === dealId),
     [items]
   );
 
@@ -67,7 +91,7 @@ export const ShoppingListProvider: React.FC<{ children: React.ReactNode }> = ({ 
       (acc, item) => {
         acc.count += item.quantity;
         acc.totalNew += item.deal.newPrice * item.quantity;
-        acc.totalSavings += (item.deal.oldPrice - item.deal.newPrice) * item.quantity;
+        acc.totalSavings += Math.max(0, item.deal.oldPrice - item.deal.newPrice) * item.quantity;
         return acc;
       },
       { count: 0, totalNew: 0, totalSavings: 0 }

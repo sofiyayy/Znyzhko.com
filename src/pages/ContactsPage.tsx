@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Info } from 'lucide-react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { FaqSection } from '../components/FaqSection';
 
 interface ContactFormState {
@@ -59,7 +60,8 @@ export const ContactsPage: React.FC = () => {
 
   return (
     <div>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
+        <Breadcrumbs items={[{ label: 'Контакти' }]} />
         <div className="max-w-2xl space-y-3">
           <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight">
             Контакти
