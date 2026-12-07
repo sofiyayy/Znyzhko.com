@@ -5,14 +5,18 @@ import express from 'express';
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { db, initDatabase } from './db.js';
 import { authenticate, requireRole, signToken } from './middleware/auth.js';
 
 initDatabase();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
-const uploadsDir = path.resolve(process.cwd(), 'server', 'uploads');
+const uploadsDir = path.resolve(__dirname, 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 app.use(
@@ -541,16 +545,37 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API маршрут не знайдено' });
 });
 
-// Serve production frontend build if present
-const distDir = path.resolve(process.cwd(), 'dist');
+// Serve production frontend build if present (must be registered BEFORE SPA catch-all)
+const distDir = path.resolve(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(
+    express.static(distDir, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
+
+  // Never serve index.html (text/html) for missing JS/CSS bundles under /assets
+  app.use('/assets', (_req, res) => {
+    res.status(404).type('text/plain').send('Asset not found');
+  });
+
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/uploads') ||
+      req.path.startsWith('/assets')
+    ) {
       return next();
     }
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
+} else {
+  console.warn(`[Server] Папка збірки ${distDir} не знайдена. Запустіть npm run build.`);
 }
 
 // Error handler for multer / unexpected errors

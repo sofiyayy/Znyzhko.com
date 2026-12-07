@@ -27,9 +27,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Build
-        run: npm run build
-        env:
-          VITE_BASE_PATH: /Znyzhko.com/
+        run: npm run build -- --base=/Znyzhko.com/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
