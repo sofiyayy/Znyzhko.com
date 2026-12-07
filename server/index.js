@@ -547,6 +547,8 @@ app.use('/api', (_req, res) => {
 
 // Serve production frontend build if present (must be registered BEFORE SPA catch-all)
 const distDir = path.resolve(__dirname, '..', 'dist');
+const STATIC_ASSET_EXT_RE = /\.(js|mjs|cjs|css|map|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|json)$/i;
+
 if (fs.existsSync(distDir)) {
   app.use(
     express.static(distDir, {
@@ -558,17 +560,16 @@ if (fs.existsSync(distDir)) {
     })
   );
 
-  // Never serve index.html (text/html) for missing JS/CSS bundles under /assets
-  app.use('/assets', (_req, res) => {
-    res.status(404).type('text/plain').send('Asset not found');
+  // Never serve index.html (text/html) for missing static files (.js, .css, images, etc.)
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/assets') || STATIC_ASSET_EXT_RE.test(req.path)) {
+      return res.status(404).type('text/plain').send('Static asset not found');
+    }
+    next();
   });
 
   app.get('*', (req, res, next) => {
-    if (
-      req.path.startsWith('/api') ||
-      req.path.startsWith('/uploads') ||
-      req.path.startsWith('/assets')
-    ) {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
       return next();
     }
     res.setHeader('Cache-Control', 'no-cache');
