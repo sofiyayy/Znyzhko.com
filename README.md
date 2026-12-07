@@ -57,9 +57,9 @@
 1. Запуште репозиторій на GitHub.
 2. На [Render](https://render.com) створіть **New Web Service** з вашого репозиторію (або використайте `render.yaml`).
 3. Параметри:
-   - **Build Command:** `npm install && npm run build`
+   - **Build Command:** `npm install --include=dev && npm run build`
    - **Start Command:** `npm start`
-4. Додайте змінні середовища `JWT_SECRET`, `DB_PATH=./server/znyzhko.db`, `VITE_API_BASE_URL=/api`.
+4. Додайте змінні середовища `JWT_SECRET`, `DB_PATH=./server/znyzhko.db`, `VITE_API_BASE_URL=/api`, `VITE_BASE_PATH=/`.
 5. У production Express автоматично роздає зібраний `dist/`, `/uploads/` та `/api/*`.
 
 ### Варіант 2: Vercel (фронтенд) + Render (бекенд)

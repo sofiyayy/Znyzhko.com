@@ -4,6 +4,9 @@
   "version": "2.0.0",
   "description": "Znyzhko.com — динамічний інтернет-магазин із бекендом Express + SQLite та кабінетами",
   "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "vite",

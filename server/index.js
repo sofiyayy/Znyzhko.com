@@ -536,9 +536,9 @@ app.get('/api/admin/stats', authenticate, requireRole('admin'), (_req, res) => {
   });
 });
 
-// Error handler for multer / unexpected errors
-app.use((err, _req, res, _next) => {
-  res.status(400).json({ error: err?.message || 'Помилка сервера' });
+// Unmatched API routes return JSON 404 instead of SPA HTML
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API маршрут не знайдено' });
 });
 
 // Serve production frontend build if present
@@ -553,6 +553,11 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`[Server] Znyzhko API запущено на http://localhost:${PORT}`);
+// Error handler for multer / unexpected errors
+app.use((err, _req, res, _next) => {
+  res.status(400).json({ error: err?.message || 'Помилка сервера' });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[Server] Znyzhko API запущено на http://0.0.0.0:${PORT}`);
 });
